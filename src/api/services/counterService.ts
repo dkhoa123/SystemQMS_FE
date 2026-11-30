@@ -273,30 +273,66 @@ export const counterService = {
     }
   },
 
+  async recallTicketNumber(
+    counterId: string,
+    ticketNumber: string,
+  ): Promise<void> {
+    const audioRes = await axios.post<AudioCallEventDto>(
+      `${BACKEND_URL}/api/v1/dsp/counters/${counterId}/play-audio`,
+      null,
+      {
+        params: {
+          ticketNumber,
+          repeatCount: 1,
+        },
+      },
+    );
+
+    if (audioRes.data?.audioFiles?.length) {
+      await playAudioSequence(
+        audioRes.data.audioFiles,
+        audioRes.data.readingSpeed,
+        audioRes.data.repeatCount,
+      );
+    }
+  },
+
   // Hoàn thành hoặc bỏ qua (vắng) các số được chọn (giữ nguyên)
   async finishTickets(
     counterId: string,
     tickets: QueueTicket[],
     result: "DONE" | "ABSENT",
-  ): Promise<void> {
-    if (USE_MOCK) {
-      await delay(200);
-      tickets.forEach((t) =>
-        MOCK_HISTORY.unshift({
-          id: `h${Date.now()}-${t.id}`,
-          number: t.number,
-          serviceName: t.serviceName,
-          staffName: "Nguyen Van A",
-          result,
-        }),
-      );
-      if (result === "DONE") MOCK_QUEUE_STATS.used += tickets.length;
-      else MOCK_QUEUE_STATS.skipped += tickets.length;
-      return;
+  ): Promise<{ completedTickets: QueueTicket[]; failures: string[] }> {
+    const sessionResponse = await axios.get<{ currentUserId: number | null }>(
+      `${BACKEND_URL}/api/counters/${counterId}/session`,
+    );
+    const userId = sessionResponse.data.currentUserId;
+    if (!userId) {
+      throw new Error("Quầy chưa có nhân viên mở phiên trực.");
     }
-    await axios.post(`${BACKEND_URL}/counters/${counterId}/finish`, {
-      ticketIds: tickets.map((t) => t.id),
-      result,
-    });
+
+    const action = result === "DONE" ? "complete" : "skip";
+    const completedTickets: QueueTicket[] = [];
+    const failures: string[] = [];
+    for (const ticket of tickets) {
+      try {
+        await axios.post(
+          `${BACKEND_URL}/api/counters/${counterId}/tickets/${encodeURIComponent(ticket.id)}/${action}`,
+          null,
+          { params: { userId } },
+        );
+        completedTickets.push(ticket);
+      } catch (error) {
+        const apiMessage = axios.isAxiosError(error)
+          ? error.response?.data?.message
+          : error instanceof Error
+            ? error.message
+            : undefined;
+        failures.push(
+          `${ticket.number}: ${apiMessage ?? "không thể cập nhật trạng thái"}`,
+        );
+      }
+    }
+    return { completedTickets, failures };
   },
 };
