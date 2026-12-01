@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Table,
   Input,
@@ -28,6 +27,20 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import type { UploadProps } from "antd";
 import styles from "./ReviewTemplate.module.css";
+import {
+  createReviewTemplate,
+  deleteReviewTemplate,
+  deleteReviewTemplates,
+  getReviewTemplateById,
+  getReviewTemplates,
+  updateReviewTemplate,
+} from "../../api/apiBE/reviews";
+import type {
+  ReviewTemplate as ReviewTemplateDto,
+  ReviewTemplateDetail,
+  ReviewTemplateQuestion,
+  SaveReviewTemplateRequest,
+} from "../../api/apiBE/reviews";
 
 interface QuestionOption {
   id: number;
@@ -52,6 +65,29 @@ interface TemplateItem {
   questionList?: ReviewQuestion[];
 }
 
+const mapQuestion = (question: ReviewTemplateQuestion): ReviewQuestion => ({
+  id: question.id,
+  title: question.title,
+  type: question.type,
+  options: question.options.map((option) => ({
+    id: option.id,
+    value: option.value,
+  })),
+  required: question.required,
+  allowOther: question.allowOther,
+});
+
+const mapTemplate = (
+  template: ReviewTemplateDto & { questions?: ReviewTemplateQuestion[] },
+): TemplateItem => ({
+  key: template.id,
+  code: template.code,
+  name: template.name,
+  content: template.content || "-",
+  questions: template.questionCount ? `${template.questionCount} câu hỏi` : "-",
+  questionList: template.questions?.map(mapQuestion),
+});
+
 const createQuestion = (): ReviewQuestion => ({
   id: Date.now() + Math.floor(Math.random() * 1000),
   title: "",
@@ -64,26 +100,16 @@ const createQuestion = (): ReviewQuestion => ({
   allowOther: false,
 });
 
-const initialTemplates: TemplateItem[] = [
-  { key: 1, code: "2010001", name: "Khám tim mạch", content: "-", questions: "-" },
-  { key: 2, code: "2010002", name: "Khám sản - Phụ Khoa", content: "-", questions: "-" },
-  { key: 3, code: "2010003", name: "Khám răng hàm mặt", content: "Đánh giá thứ nhất: Tệ...", questions: "2 câu hỏi" },
-  { key: 4, code: "2010004", name: "Khám tai mũi họng", content: "Dịch vụ tốt", questions: "2 câu hỏi" },
-  { key: 5, code: "2010005", name: "Khám hô hấp", content: "-", questions: "-" },
-  { key: 6, code: "2010006", name: "Khám tổng quát", content: "Chờ lâu", questions: "2 câu hỏi" },
-  { key: 7, code: "2010007", name: "Khám tai mũi họng", content: "-", questions: "-" },
-  { key: 8, code: "2010008", name: "Khám tổng quát", content: "-", questions: "-" },
-  { key: 9, code: "2010009", name: "Khám tai mũi họng", content: "-", questions: "-" },
-  { key: 10, code: "2010010", name: "Khám tổng quát", content: "-", questions: "-" },
-];
-
 const ReviewTemplate = () => {
-  const [data, setData] = useState<TemplateItem[]>(initialTemplates);
+  const [data, setData] = useState<TemplateItem[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [searchText, setSearchText] = useState("");
-  const [counter, setCounter] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<TemplateItem | null>(null);
@@ -96,36 +122,67 @@ const ReviewTemplate = () => {
   const [allowRepeat, setAllowRepeat] = useState(false);
   const [reviewStatus, setReviewStatus] = useState("all");
 
-  const filteredData = data.filter((item) => {
-    const matchSearch =
-      item.code.toLowerCase().includes(searchText.toLowerCase()) ||
-      item.name.toLowerCase().includes(searchText.toLowerCase());
+  const handleSearch = (value: string) => {
+    setSearchText(value);
+    setPage(1);
+  };
 
-    return matchSearch && (counter === "all" || item.name === counter);
-  });
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchTemplates = async () => {
+      try {
+        setLoading(true);
+        const result = await getReviewTemplates(
+          page,
+          pageSize,
+          searchText.trim(),
+        );
+
+        if (!isMounted) return;
+
+        setData(result.items.map(mapTemplate));
+        setTotal(result.total);
+        setSelectedRowKeys([]);
+      } catch (error) {
+        console.error("Lỗi tải danh sách mẫu đánh giá:", error);
+        if (isMounted) {
+          message.error("Không thể tải danh sách mẫu đánh giá");
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchTemplates();
+    return () => {
+      isMounted = false;
+    };
+  }, [page, pageSize, searchText, refreshKey]);
 
   const openAddEditor = () => {
     setEditingItem(null);
-    setTemplateCode(
-      `201${String(Date.now()).slice(-4)}`
-    );
+    setTemplateCode(`201${String(Date.now()).slice(-4)}`);
     setTemplateName("");
     setTemplateContent("");
     setQuestions([createQuestion(), createQuestion()]);
     setEditorOpen(true);
   };
 
-  const openEditEditor = (record: TemplateItem) => {
-    setEditingItem(record);
-    setTemplateCode(record.code);
-    setTemplateName(record.name);
-    setTemplateContent(record.content === "-" ? "" : record.content);
-    setQuestions(
-      record.questionList?.length
-        ? record.questionList
-        : [createQuestion(), createQuestion()]
-    );
-    setEditorOpen(true);
+  const openEditEditor = async (record: TemplateItem) => {
+    try {
+      const detail = await getReviewTemplateById(record.key);
+      const item = mapTemplate(detail);
+      setEditingItem(item);
+      setTemplateCode(item.code);
+      setTemplateName(item.name);
+      setTemplateContent(item.content === "-" ? "" : item.content);
+      setQuestions(item.questionList ?? []);
+      setEditorOpen(true);
+    } catch (error) {
+      console.error("Lỗi tải chi tiết mẫu đánh giá:", error);
+      message.error("Không thể tải chi tiết mẫu đánh giá");
+    }
   };
 
   const closeEditor = () => {
@@ -135,14 +192,12 @@ const ReviewTemplate = () => {
 
   const updateQuestion = (
     questionId: number,
-    changes: Partial<ReviewQuestion>
+    changes: Partial<ReviewQuestion>,
   ) => {
     setQuestions((prev) =>
       prev.map((question) =>
-        question.id === questionId
-          ? { ...question, ...changes }
-          : question
-      )
+        question.id === questionId ? { ...question, ...changes } : question,
+      ),
     );
   };
 
@@ -173,20 +228,17 @@ const ReviewTemplate = () => {
         question.id === questionId
           ? {
               ...question,
-              options: [
-                ...question.options,
-                { id: Date.now(), value: "" },
-              ],
+              options: [...question.options, { id: Date.now(), value: "" }],
             }
-          : question
-      )
+          : question,
+      ),
     );
   };
 
   const updateOption = (
     questionId: number,
     optionId: number,
-    value: string
+    value: string,
   ) => {
     setQuestions((prev) =>
       prev.map((question) =>
@@ -194,11 +246,11 @@ const ReviewTemplate = () => {
           ? {
               ...question,
               options: question.options.map((option) =>
-                option.id === optionId ? { ...option, value } : option
+                option.id === optionId ? { ...option, value } : option,
               ),
             }
-          : question
-      )
+          : question,
+      ),
     );
   };
 
@@ -207,12 +259,12 @@ const ReviewTemplate = () => {
       prev.map((question) =>
         question.id === questionId
           ? { ...question, allowOther: true }
-          : question
-      )
+          : question,
+      ),
     );
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!templateCode.trim()) {
       message.warning("Vui lòng nhập mã đánh giá");
       return;
@@ -238,30 +290,41 @@ const ReviewTemplate = () => {
       return;
     }
 
-    const questionCount = `${questions.length} câu hỏi`;
-
-    const newItem: TemplateItem = {
-      key: editingItem ? editingItem.key : Date.now(),
+    const request: SaveReviewTemplateRequest = {
       code: templateCode,
       name: templateName,
       content: templateContent,
-      questions: questionCount,
-      questionList: questions,
+      questions: questions.map((question) => ({
+        title: question.title.trim(),
+        type: question.type,
+        required: question.required,
+        allowOther: question.allowOther,
+        options: question.options
+          .map((option) => option.value.trim())
+          .filter(Boolean)
+          .map((value) => ({ value })),
+      })),
     };
 
-    if (editingItem) {
-      setData((prev) =>
-        prev.map((item) =>
-          item.key === editingItem.key ? newItem : item
-        )
-      );
-      message.success("Cập nhật mẫu đánh giá thành công");
-    } else {
-      setData((prev) => [...prev, newItem]);
-      message.success("Thêm mẫu đánh giá thành công");
-    }
+    try {
+      setSaving(true);
+      if (editingItem) {
+        await updateReviewTemplate(editingItem.key, request);
+        message.success("Cập nhật mẫu đánh giá thành công");
+      } else {
+        await createReviewTemplate(request);
+        message.success("Thêm mẫu đánh giá thành công");
+      }
 
-    closeEditor();
+      closeEditor();
+      setPage(1);
+      setRefreshKey((key) => key + 1);
+    } catch (error) {
+      console.error("Lỗi lưu mẫu đánh giá:", error);
+      message.error("Không thể lưu mẫu đánh giá");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = (record: TemplateItem) => {
@@ -271,12 +334,18 @@ const ReviewTemplate = () => {
       okText: "Xóa",
       cancelText: "Hủy",
       okButtonProps: { danger: true },
-      onOk: () => {
-        setData((prev) => prev.filter((item) => item.key !== record.key));
-        setSelectedRowKeys((prev) =>
-          prev.filter((key) => key !== record.key)
-        );
-        message.success("Đã xóa mẫu đánh giá");
+      onOk: async () => {
+        try {
+          await deleteReviewTemplate(record.key);
+          setSelectedRowKeys((prev) =>
+            prev.filter((key) => key !== record.key),
+          );
+          message.success("Đã xóa mẫu đánh giá");
+          setRefreshKey((key) => key + 1);
+        } catch (error) {
+          console.error("Lỗi xóa mẫu đánh giá:", error);
+          message.error("Không thể xóa mẫu đánh giá");
+        }
       },
     });
   };
@@ -293,12 +362,16 @@ const ReviewTemplate = () => {
       okText: "Xóa",
       cancelText: "Hủy",
       okButtonProps: { danger: true },
-      onOk: () => {
-        setData((prev) =>
-          prev.filter((item) => !selectedRowKeys.includes(item.key))
-        );
-        setSelectedRowKeys([]);
-        message.success("Đã xóa các mẫu được chọn");
+      onOk: async () => {
+        try {
+          await deleteReviewTemplates(selectedRowKeys.map(Number));
+          setSelectedRowKeys([]);
+          message.success("Đã xóa các mẫu được chọn");
+          setRefreshKey((key) => key + 1);
+        } catch (error) {
+          console.error("Lỗi xóa các mẫu đánh giá:", error);
+          message.error("Không thể xóa các mẫu đánh giá đã chọn");
+        }
       },
     });
   };
@@ -362,6 +435,9 @@ const ReviewTemplate = () => {
 
           <Tooltip title="Chỉnh sửa">
             <EditOutlined onClick={() => openEditEditor(record)} />
+          </Tooltip>
+          <Tooltip title="Xóa mẫu">
+            <DeleteOutlined onClick={() => handleDelete(record)} />
           </Tooltip>
         </div>
       ),
@@ -500,7 +576,7 @@ const ReviewTemplate = () => {
                                 updateOption(
                                   question.id,
                                   option.id,
-                                  e.target.value
+                                  e.target.value,
                                 )
                               }
                               placeholder="Nhập lựa chọn"
@@ -510,7 +586,7 @@ const ReviewTemplate = () => {
                               onClick={() =>
                                 updateQuestion(question.id, {
                                   options: question.options.filter(
-                                    (item) => item.id !== option.id
+                                    (item) => item.id !== option.id,
                                   ),
                                 })
                               }
@@ -602,6 +678,7 @@ const ReviewTemplate = () => {
           <Button
             type="primary"
             onClick={handleSave}
+            loading={saving}
             className={styles.confirmButton}
           >
             Xác nhận
@@ -620,24 +697,8 @@ const ReviewTemplate = () => {
             placeholder="Tìm kiếm"
             prefix={<SearchOutlined />}
             value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
+            onChange={(e) => handleSearch(e.target.value)}
             allowClear
-          />
-        </div>
-
-        <div className={styles.filterItem}>
-          <label>Quầy dịch vụ</label>
-          <Select
-            value={counter}
-            onChange={setCounter}
-            options={[
-              { label: "Tất cả", value: "all" },
-              { label: "Khám tim mạch", value: "Khám tim mạch" },
-              { label: "Khám sản - Phụ Khoa", value: "Khám sản - Phụ Khoa" },
-              { label: "Khám răng hàm mặt", value: "Khám răng hàm mặt" },
-              { label: "Khám hô hấp", value: "Khám hô hấp" },
-              { label: "Khám tổng quát", value: "Khám tổng quát" },
-            ]}
           />
         </div>
       </div>
@@ -646,8 +707,9 @@ const ReviewTemplate = () => {
         <Table
           rowKey="key"
           columns={columns}
-          dataSource={filteredData}
+          dataSource={data}
           rowSelection={rowSelection}
+          loading={loading}
           pagination={false}
           size="middle"
           tableLayout="fixed"
@@ -678,7 +740,7 @@ const ReviewTemplate = () => {
         <Pagination
           current={page}
           pageSize={pageSize}
-          total={filteredData.length}
+          total={total}
           onChange={setPage}
           showSizeChanger={false}
           itemRender={(current, type, originalElement) => {
@@ -735,7 +797,8 @@ const ReviewTemplate = () => {
           </div>
 
           <p className={styles.settingWarning}>
-            Lưu ý: hành động này sẽ reset sau 24h nhằm tránh việc trùng số khi qua ngày
+            Lưu ý: hành động này sẽ reset sau 24h nhằm tránh việc trùng số khi
+            qua ngày
           </p>
 
           <div className={styles.settingField}>
