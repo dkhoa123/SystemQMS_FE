@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, InputNumber, Popover, message } from "antd";
+import axios from "axios";
 import {
   BellOutlined,
   DesktopOutlined,
@@ -150,22 +151,48 @@ export default function CallPanel({
     if (noneChecked || busy) return;
     setBusy(true);
     try {
-      await counterService.finishTickets(counterId, checkedTickets, result);
-
-      // SRS OPR-05: bỏ qua thì loa đọc 3 lần
-      if (result === "ABSENT") {
-        await counterService.playTicketsAudio(counterId, checkedTickets, 3);
+      const { completedTickets, failures } = await counterService.finishTickets(
+        counterId,
+        checkedTickets,
+        result,
+      );
+      if (completedTickets.length === 0) {
+        message.error(failures[0] ?? "Không có vé nào được cập nhật");
+        return;
       }
 
-      const ids = checkedTickets.map((t) => t.id);
+      const ids = completedTickets.map((t) => t.id);
       setCalling((list) =>
         list.map((c) => (ids.includes(c.id) ? { ...c, callState: result } : c)),
       );
-      setChecked([]);
-      await reloadHistory();
+      setChecked((current) => current.filter((id) => !ids.includes(id)));
       onChanged();
-    } catch {
-      message.error("Thao tác thất bại, vui lòng thử lại");
+
+      try {
+        await reloadHistory();
+      } catch {
+        message.warning("Đã xử lý vé nhưng không tải lại được lịch sử");
+      }
+
+      // SRS OPR-05: bỏ qua thì loa đọc 3 lần
+      if (result === "ABSENT") {
+        try {
+          await counterService.playTicketsAudio(counterId, completedTickets, 3);
+        } catch {
+          message.warning("Đã bỏ qua vé nhưng không phát được âm thanh");
+        }
+      }
+
+      if (failures.length > 0) {
+        message.error(`Một số vé chưa xử lý: ${failures.join("; ")}`);
+      }
+    } catch (error: unknown) {
+      const apiMessage = axios.isAxiosError(error)
+        ? error.response?.data?.message
+        : error instanceof Error
+          ? error.message
+          : undefined;
+      message.error(apiMessage ?? "Thao tác thất bại, vui lòng thử lại");
     } finally {
       setBusy(false);
     }
@@ -193,12 +220,7 @@ export default function CallPanel({
     setBusy(true);
     try {
       message.success(`Đang gọi lại số ${item.number}`);
-      const payload = {
-        id: item.id,
-        number: item.number,
-        serviceName: item.serviceName,
-      } as QueueTicket;
-      await counterService.recallTickets(counterId, [payload]);
+      await counterService.recallTicketNumber(counterId, item.number);
     } catch {
       message.error("Gọi lại thất bại, vui lòng thử lại");
     } finally {
@@ -308,8 +330,8 @@ export default function CallPanel({
         </div>
 
         <div className={styles.callBody}>
-          {calling.length === 0 && selectedTicket ? (
-            // Chưa gọi, nhưng đã chọn số ở bảng trái: hiện số đó
+          {!hasProcessing && selectedTicket ? (
+            // Khi không có vé đang xử lý, hiện số đang chọn ở bảng trái.
             <div className={styles.single}>
               <div className={styles.currentNumber}>
                 {selectedTicket.number}

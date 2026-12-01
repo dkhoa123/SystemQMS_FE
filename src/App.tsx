@@ -5,6 +5,7 @@ import {
   Route,
   Routes,
 } from "react-router-dom";
+
 import Login from "./pages/auth/login/Login";
 import ForgotPassword from "./pages/auth/forgot/ForgotPassword";
 import MainLayout from "./layouts/MainLayout";
@@ -35,6 +36,9 @@ import CounterWorkPage from "./pages/counters/CounterWorkPage";
 // Dashboard
 import DashboardPage from "./pages/dashboard/DashboardPage";
 
+// Module Đánh giá
+import ReviewListPage from "./pages/reviews/ReviewListPage";
+
 import { ROUTES } from "./constants/routes";
 
 function ProtectedRoutes() {
@@ -52,7 +56,9 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to={ROUTES.LOGIN} replace />} />
+
         <Route path={ROUTES.LOGIN} element={<Login />} />
+
         <Route path="/forgot-password" element={<ForgotPassword />} />
 
         <Route element={<ProtectedRoutes />}>
@@ -80,12 +86,15 @@ function App() {
               element={<ServiceDetailPage />}
             />
 
-            {/* Quầy dịch vụ: chỉ trang chọn quầy */}
+            {/* Quầy dịch vụ */}
             <Route path={ROUTES.COUNTERS} element={<CounterSelectPage />} />
 
             {/* Cấp số */}
             <Route path={ROUTES.TICKETS} element={<TicketListPage />} />
             <Route path={ROUTES.TICKET_RULES} element={<TicketRulePage />} />
+
+            {/* Đánh giá */}
+            <Route path={ROUTES.RATINGS} element={<ReviewListPage />} />
 
             {/* Luôn để cuối cùng */}
             <Route
