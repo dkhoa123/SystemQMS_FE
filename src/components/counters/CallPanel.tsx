@@ -434,13 +434,6 @@ export default function CallPanel({
           >
             Bỏ Qua
           </Button>
-          <Button
-            className={styles.callBtn}
-            disabled={noneChecked}
-            onClick={notReady}
-          >
-            Chuyển quầy
-          </Button>
         </div>
       </div>
 
