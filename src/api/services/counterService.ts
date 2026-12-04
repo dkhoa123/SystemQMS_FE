@@ -1,4 +1,5 @@
 import axios from "axios";
+import { axiosClient } from "../apiBE/axiosClient";
 import type { Counter } from "../../types/counter";
 import { countersMock } from "../../mock/counters.mock";
 import { takeMockTickets } from "../../mock/counterQueue.mock";
@@ -103,8 +104,8 @@ export const counterService = {
     counterId: string,
     waitingLimit = 9,
   ): Promise<CounterMultiCallDisplayDto> {
-    const res = await axios.get<CounterMultiCallDisplayDto>(
-      `${BACKEND_URL}/api/v1/dsp/counters/${counterId}/multi-call`,
+    const res = await axiosClient.get<CounterMultiCallDisplayDto>(
+      `/v1/dsp/counters/${counterId}/multi-call`,
       { params: { waitingLimit } },
     );
     return res.data;
@@ -118,8 +119,8 @@ export const counterService = {
   ): Promise<void> {
     for (const ticket of tickets) {
       const sttId = ticket.id;
-      const audioRes = await axios.post<AudioCallEventDto>(
-        `${BACKEND_URL}/api/v1/dsp/counters/${counterId}/play-audio`,
+      const audioRes = await axiosClient.post<AudioCallEventDto>(
+        `/v1/dsp/counters/${counterId}/play-audio`,
         null,
         {
           params: {
@@ -221,8 +222,8 @@ export const counterService = {
     // Kích hoạt BE build chuỗi file .wav theo cấu hình Audio (CFG-04, CFG-05) và bắn SignalR OnCallNumberAudio
     for (const ticket of calledTickets) {
       const sttId = ticket.id;
-      const audioRes = await axios.post<AudioCallEventDto>(
-        `${BACKEND_URL}/api/v1/dsp/counters/${counterId}/play-audio`,
+      const audioRes = await axiosClient.post<AudioCallEventDto>(
+        `/v1/dsp/counters/${counterId}/play-audio`,
         null,
         {
           params: {
@@ -252,8 +253,8 @@ export const counterService = {
   ): Promise<void> {
     for (const ticket of tickets) {
       const sttId = ticket.id;
-      const audioRes = await axios.post<AudioCallEventDto>(
-        `${BACKEND_URL}/api/v1/dsp/counters/${counterId}/play-audio`,
+      const audioRes = await axiosClient.post<AudioCallEventDto>(
+        `/v1/dsp/counters/${counterId}/play-audio`,
         null,
         {
           params: {
@@ -277,8 +278,8 @@ export const counterService = {
     counterId: string,
     ticketNumber: string,
   ): Promise<void> {
-    const audioRes = await axios.post<AudioCallEventDto>(
-      `${BACKEND_URL}/api/v1/dsp/counters/${counterId}/play-audio`,
+    const audioRes = await axiosClient.post<AudioCallEventDto>(
+      `/v1/dsp/counters/${counterId}/play-audio`,
       null,
       {
         params: {
@@ -303,9 +304,9 @@ export const counterService = {
     tickets: QueueTicket[],
     result: "DONE" | "ABSENT",
   ): Promise<{ completedTickets: QueueTicket[]; failures: string[] }> {
-    const sessionResponse = await axios.get<{ currentUserId: number | null }>(
-      `${BACKEND_URL}/api/counters/${counterId}/session`,
-    );
+    const sessionResponse = await axiosClient.get<{
+      currentUserId: number | null;
+    }>(`/counters/${counterId}/session`);
     const userId = sessionResponse.data.currentUserId;
     if (!userId) {
       throw new Error("Quầy chưa có nhân viên mở phiên trực.");
@@ -316,8 +317,8 @@ export const counterService = {
     const failures: string[] = [];
     for (const ticket of tickets) {
       try {
-        await axios.post(
-          `${BACKEND_URL}/api/counters/${counterId}/tickets/${encodeURIComponent(ticket.id)}/${action}`,
+        await axiosClient.post(
+          `/counters/${counterId}/tickets/${encodeURIComponent(ticket.id)}/${action}`,
           null,
           { params: { userId } },
         );

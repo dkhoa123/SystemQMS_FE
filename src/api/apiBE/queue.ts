@@ -45,13 +45,11 @@ async function playAudioSequence(
 async function playTicketAudio(
   counterId: string,
   ticket: QueueTicket,
-  // unitId?: number,
-  unitId = 1,
 ): Promise<void> {
-  const response = await axios.post<AudioCallEventDto>(
-    `${BACKEND_ORIGIN}/api/v1/dsp/counters/${counterId}/play-audio`,
+  const response = await axiosClient.post<AudioCallEventDto>(
+    `/v1/dsp/counters/${counterId}/play-audio`,
     null,
-    { params: { sttId: ticket.id, repeatCount: 1, unitId } },
+    { params: { sttId: ticket.id, repeatCount: 1 } },
   );
   if (response.data.audioFiles?.length) {
     await playAudioSequence(
@@ -62,15 +60,10 @@ async function playTicketAudio(
   }
 }
 
-export async function getQueueStats(
-  counterId: number,
-  // unitId?: number,
-  unitId = 1,
-): Promise<QueueStats> {
+export async function getQueueStats(counterId: number): Promise<QueueStats> {
   try {
     const response = await axiosClient.get(
       `/Counters/${counterId}/queue/tickets`,
-      { params: { unitId } },
     );
     console.log("Response from getQueueStats:", response.data);
     return response.data.data ?? response.data;
@@ -86,8 +79,6 @@ export async function getQueueStats(
 export async function getQueueTickets(
   counterId: string,
   params: QueueListParams,
-  // unitId?: number,
-  unitId = 1,
 ): Promise<PageResult<QueueTicket>> {
   try {
     // console.log("[FE -> BE] GET queue tickets filter", {
@@ -98,7 +89,7 @@ export async function getQueueTickets(
     // });
     const response = await axiosClient.get(
       `/Counters/${counterId}/queue/tickets/filter`,
-      { params: { ...params, unitId } },
+      { params },
     );
     console.log("Response from getQueue:", response.data);
     return response.data.data ?? response.data;
@@ -131,8 +122,6 @@ export async function getHistory(
 export async function callBatch(
   counterId: string,
   count: number,
-  // unitId?: number,
-  unitId = 1,
 ): Promise<QueueTicket[]> {
   try {
     console.log("[FE -> BE] POST call batch", {
@@ -140,11 +129,9 @@ export async function callBatch(
       counterId,
       payload: { count },
     });
-    const res = await axiosClient.post(
-      `/Counters/${counterId}/queue/call`,
-      { count },
-      { params: { unitId } },
-    );
+    const res = await axiosClient.post(`/Counters/${counterId}/queue/call`, {
+      count,
+    });
     console.log(
       `Response from callBatch for counter ID ${counterId} and count ${count}:`,
       res.data,
@@ -173,8 +160,6 @@ export async function callBatch(
 export async function callTicket(
   counterId: string,
   sttId: string,
-  // unitId?: number,
-  unitId = 1,
 ): Promise<QueueTicket> {
   try {
     console.log("[FE -> BE] POST call ticket", {
@@ -182,11 +167,9 @@ export async function callTicket(
       counterId,
       payload: { sttId },
     });
-    const res = await axiosClient.post(
-      `/Counters/${counterId}/queue/call`,
-      { sttId },
-      { params: { unitId } },
-    );
+    const res = await axiosClient.post(`/Counters/${counterId}/queue/call`, {
+      sttId,
+    });
     console.log(
       `Response from callTicket for counter ID ${counterId} and ticket ID ${sttId}:`,
       res.data,

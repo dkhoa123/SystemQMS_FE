@@ -1,12 +1,20 @@
-import axios from 'axios';
 import type { DisplaySetting, AudioSetting, SpeechSpeed } from '../../types/setting';
 import { displaySettingMock, MOCK_AUDIO_SETTING } from '../../mock/settings.mock';
+import {
+    BACKEND_ORIGIN,
+    getAudioConfig as fetchAudioConfig,
+    getAudioSetting as fetchAudioSetting,
+    getAudioTemplates as fetchAudioTemplates,
+    getDisplayConfig as fetchDisplayConfig,
+    previewAudioConfig,
+    resetDisplayConfigField,
+    updateAudioConfig,
+    updateDisplayConfig,
+} from '../apiBE/setting';
 
 const USE_MOCK = false;
 
-export const BACKEND_ORIGIN = 'https://localhost:7058';
-const DISPLAY_API_URL = `${BACKEND_ORIGIN}/alta-api/api/configs/display`;
-const AUDIO_API_URL = `${BACKEND_ORIGIN}/api/v1/configs/audio`;
+export { BACKEND_ORIGIN };
 
 export interface AudioTemplateItem {
     id: number;
@@ -54,8 +62,7 @@ export const settingService = {
     async getDisplaySetting(): Promise<DisplaySetting> {
         if (USE_MOCK) return { ...displaySettingMock };
 
-        const res = await axios.get(DISPLAY_API_URL);
-        const data = res.data;
+        const data = await fetchDisplayConfig();
 
         return {
             unitName: data.unitName,
@@ -80,8 +87,7 @@ export const settingService = {
         if (backgroundFile) formData.append('BackgroundFile', backgroundFile);
         if (logoFile) formData.append('LogoFile', logoFile);
 
-        const res = await axios.put(DISPLAY_API_URL, formData);
-        const data = res.data.data;
+        const data = await updateDisplayConfig(formData);
 
         return {
             unitName: data.unitName,
@@ -93,26 +99,22 @@ export const settingService = {
     },
 
     async resetDisplayField(fieldName: string): Promise<void> {
-        await axios.delete(`${DISPLAY_API_URL}/${fieldName}`);
+        await resetDisplayConfigField(fieldName);
     },
 
     // ================= AUDIO CONFIG =================
     async getAudioSetting(): Promise<AudioSetting> {
         if (USE_MOCK) return { ...MOCK_AUDIO_SETTING };
-        const res = await axios.get(AUDIO_API_URL);
-        return res.data;
+        return fetchAudioSetting();
     },
 
     async getAudioConfig(): Promise<AudioConfigResponse> {
-        const res = await axios.get<AudioConfigResponse>(AUDIO_API_URL);
-        return res.data;
+        return fetchAudioConfig();
     },
 
     async getAudioTemplates(): Promise<AudioTemplateItem[]> {
-        const res = await axios.get<{ id: number; name: string; description: string }[]>(
-            `${AUDIO_API_URL}/AudioTemplates`
-        );
-        return res.data.map((item) => ({
+        const templates = await fetchAudioTemplates();
+        return templates.map((item) => ({
             ...item,
             templateText: TEMPLATE_TOKEN_MAP[item.id] ?? TEMPLATE_TOKEN_MAP[1],
         }));
@@ -120,7 +122,7 @@ export const settingService = {
 
     async saveAudioSetting(body: AudioConfigUpdatePayload): Promise<void> {
         if (USE_MOCK) return;
-        await axios.put(AUDIO_API_URL, body);
+        await updateAudioConfig(body);
     },
 
     async previewAudio(payload: AudioPreviewPayload): Promise<AudioPreviewResponse> {
@@ -131,8 +133,7 @@ export const settingService = {
             };
         }
 
-        const res = await axios.post<AudioPreviewResponse>(`${AUDIO_API_URL}/preview`, payload);
-        return res.data;
+        return previewAudioConfig(payload);
     },
 
     async updateAudioConfig(body: AudioConfigUpdatePayload): Promise<void> {

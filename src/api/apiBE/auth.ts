@@ -17,6 +17,8 @@ export interface RegisterRequest {
   email: string;
   numberPhone: string;
   roleId: number;
+  unitId: number;
+  counterId: number;
 }
 
 export interface AuthMessageResponse {

@@ -17,11 +17,16 @@ export async function getCounters(
 
 export async function getCounterById(
   counterId: number,
-): Promise<CounterSummary> {
+): Promise<Pick<CounterSummary, "id" | "name" | "services">> {
   try {
-    const response = await axiosClient.get(`/Counters/${counterId}/work`);
+    const response = await axiosClient.get(`/Counters/${counterId}`);
+    const raw = response.data.data ?? response.data;
 
-    return response.data.data ?? response.data;
+    return {
+      id: String(raw.id),
+      name: raw.name ?? "",
+      services: raw.services ?? [],
+    };
   } catch (error) {
     console.error(`Error fetching counter with ID ${counterId}:`, error);
     throw error;

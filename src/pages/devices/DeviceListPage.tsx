@@ -644,7 +644,7 @@ export default function DeviceListPage() {
         onSubmit={async (values) => {
           try {
             // 1. Lưu thiết bị mới
-            const createdDevice = await createDevice(values, 1);
+            const createdDevice = await createDevice(values);
 
             // 2. Thông báo thành công
             message.success(

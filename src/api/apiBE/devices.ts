@@ -7,17 +7,9 @@ import {
 import { PageResult } from "../../types/common";
 import { axiosClient } from "./axiosClient";
 
-export async function createDevice(
-  deviceData: any,
-  unitId: number,
-): Promise<Device> {
+export async function createDevice(deviceData: any): Promise<Device> {
   try {
-    //(Khuyên dùng): Dùng config params của axios cho sạch code
-    const response = await axiosClient.post("/Device/create", deviceData, {
-      params: {
-        unitId: unitId,
-      },
-    });
+    const response = await axiosClient.post("/Device/create", deviceData);
 
     return response.data;
   } catch (error) {
@@ -57,9 +49,6 @@ export async function updateDevice(
   deviceData: UpdateDevice,
 ): Promise<Device> {
   try {
-    console.log("UPDATE URL:", `/Device/update/${deviceId}`);
-    console.log("UPDATE BODY:", JSON.stringify(deviceData, null, 2));
-
     const response = await axiosClient.put(
       `/Device/update/${deviceId}`,
       deviceData,
