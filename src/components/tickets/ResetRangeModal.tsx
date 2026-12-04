@@ -1,7 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, Form, InputNumber, Button, message } from "antd";
-import { updateRange } from "../../api/apiBE/tickets";
-// Xóa dòng import ticketService nếu không còn dùng tới
+import { getRules, updateRange } from "../../api/apiBE/tickets";
 
 interface Props {
   open: boolean;
@@ -12,6 +11,58 @@ interface Props {
 const ResetRangeModal: React.FC<Props> = ({ open, onClose, onSuccess }) => {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+
+    let isMounted = true;
+
+    const loadRange = async () => {
+      setLoading(true);
+      try {
+        const rules = await getRules();
+        if (!isMounted) return;
+
+        const currentRange = rules[0];
+        if (!currentRange) {
+          message.error("Chưa có quy tắc cấp số để thiết lập dải số.");
+          return;
+        }
+
+        const hasSharedRange = rules.every(
+          (rule) =>
+            rule.startNumber === currentRange.startNumber &&
+            rule.endNumber === currentRange.endNumber,
+        );
+
+        if (!hasSharedRange) {
+          message.warning(
+            "Các dịch vụ đang có dải số khác nhau. Dải hiển thị là của dịch vụ đầu tiên; lưu sẽ áp dụng cho tất cả dịch vụ.",
+          );
+        }
+
+        form.setFieldsValue({
+          startNumber: currentRange.startNumber,
+          endNumber: currentRange.endNumber,
+        });
+      } catch (error: any) {
+        if (isMounted) {
+          message.error(
+            error?.response?.data?.message ?? "Không thể tải dải số hiện tại.",
+          );
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    void loadRange();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [open, form]);
 
   const handleSubmit = async () => {
     try {
@@ -22,7 +73,7 @@ const ResetRangeModal: React.FC<Props> = ({ open, onClose, onSuccess }) => {
         return;
       }
 
-      setLoading(true);
+      setSaving(true);
 
       await updateRange(values.startNumber, values.endNumber);
 
@@ -32,10 +83,13 @@ const ResetRangeModal: React.FC<Props> = ({ open, onClose, onSuccess }) => {
       onSuccess();
       onClose();
     } catch (error) {
-      // Nếu lỗi từ API thì có thể thông báo thêm ở đây
+      message.error(
+        (error as any)?.response?.data?.message ??
+          "Không thể thiết lập dải số.",
+      );
       console.error(error);
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
@@ -48,14 +102,7 @@ const ResetRangeModal: React.FC<Props> = ({ open, onClose, onSuccess }) => {
       centered
       width={420}
     >
-      <Form
-        form={form}
-        layout="vertical"
-        initialValues={{
-          startNumber: 1,
-          endNumber: 9999,
-        }}
-      >
+      <Form form={form} layout="vertical">
         <Form.Item
           name="startNumber"
           label="Số bắt đầu"
@@ -89,11 +136,14 @@ const ResetRangeModal: React.FC<Props> = ({ open, onClose, onSuccess }) => {
             gap: 8,
           }}
         >
-          <Button onClick={onClose}>Hủy</Button>
+          <Button onClick={onClose} disabled={loading || saving}>
+            Hủy
+          </Button>
 
           <Button
             type="primary"
-            loading={loading}
+            loading={saving}
+            disabled={loading}
             onClick={handleSubmit}
             style={{
               background: "#ff7900",

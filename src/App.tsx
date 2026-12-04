@@ -40,11 +40,13 @@ import DashboardPage from "./pages/dashboard/DashboardPage";
 import ReviewListPage from "./pages/reviews/ReviewListPage";
 
 import { ROUTES } from "./constants/routes";
+import { isAccessTokenValid } from "./api/apiBE/authToken";
 
 function ProtectedRoutes() {
   const accessToken = localStorage.getItem("accessToken");
 
-  if (!accessToken) {
+  if (!isAccessTokenValid(accessToken)) {
+    if (accessToken) localStorage.removeItem("accessToken");
     return <Navigate to={ROUTES.LOGIN} replace />;
   }
 

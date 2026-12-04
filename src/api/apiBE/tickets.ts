@@ -96,3 +96,65 @@ export async function issueTicket(serviceId: number): Promise<TicketsResponse> {
     throw new Error(error.response?.data?.message ?? "Không thể cấp số.");
   }
 }
+
+export type PrefixMode = "none" | "prefix" | "suffix" | "custom";
+
+export type NumberRangeMode = "independent" | "system";
+
+export interface ServiceRule {
+  id: number;
+  serviceId: number;
+  name: string;
+  code: string;
+  prefix: string;
+  start: number;
+  end: number;
+  currentNumber: number;
+}
+
+export interface TicketRulesResponse {
+  prefixMode: PrefixMode;
+  customPrefix: string;
+  useServiceCode: boolean;
+
+  rangeMode: NumberRangeMode;
+
+  systemStartNumber: number;
+  systemEndNumber: number;
+  systemCurrentNumber: number;
+
+  rules: ServiceRule[];
+}
+
+export interface UpdateTicketRulesRequest {
+  prefixMode: PrefixMode;
+  customPrefix: string;
+  useServiceCode: boolean;
+  rangeMode: NumberRangeMode;
+
+  rules: {
+    serviceId: number;
+    prefix: string;
+    startNumber: number;
+    endNumber: number;
+  }[];
+}
+
+export const getTicketRules = async (): Promise<TicketRulesResponse> => {
+  const response = await axiosClient.get<TicketRulesResponse>(
+    "/NumberFomular/ticket-rules/get",
+  );
+
+  return response.data;
+};
+
+export const updateTicketRules = async (
+  payload: UpdateTicketRulesRequest,
+): Promise<TicketRulesResponse> => {
+  const response = await axiosClient.put<TicketRulesResponse>(
+    "/NumberFomular/ticket-rules/update",
+    payload,
+  );
+
+  return response.data;
+};

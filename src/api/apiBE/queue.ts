@@ -140,10 +140,11 @@ export async function callBatch(
       counterId,
       payload: { count },
     });
-    const res = await axiosClient.post(`/Counters/${counterId}/queue/call`, {
-      count,
-      unitId,
-    });
+    const res = await axiosClient.post(
+      `/Counters/${counterId}/queue/call`,
+      { count },
+      { params: { unitId } },
+    );
     console.log(
       `Response from callBatch for counter ID ${counterId} and count ${count}:`,
       res.data,
@@ -181,10 +182,11 @@ export async function callTicket(
       counterId,
       payload: { sttId },
     });
-    const res = await axiosClient.post(`/Counters/${counterId}/queue/call`, {
-      sttId,
-      unitId,
-    });
+    const res = await axiosClient.post(
+      `/Counters/${counterId}/queue/call`,
+      { sttId },
+      { params: { unitId } },
+    );
     console.log(
       `Response from callTicket for counter ID ${counterId} and ticket ID ${sttId}:`,
       res.data,

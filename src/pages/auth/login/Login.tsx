@@ -11,6 +11,9 @@ import {
 } from 'lucide-react';
 import AuthLayout from '../../../components/AuthLayout/AuthLayout';
 import { ROUTES } from '../../../constants/routes';
+import { login } from '../../../api/apiBE/auth';
+import axios from 'axios';
+import { isAccessTokenValid } from '../../../api/apiBE/authToken';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -18,14 +21,17 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (localStorage.getItem('accessToken')) {
+    if (isAccessTokenValid(localStorage.getItem('accessToken'))) {
       navigate(ROUTES.DASHBOARD, { replace: true });
+    } else {
+      localStorage.removeItem('accessToken');
     }
   }, [navigate]);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!username.trim() || !password) {
@@ -34,8 +40,22 @@ const Login = () => {
     }
 
     setError("");
-    localStorage.setItem('accessToken', `demo-token-${username.trim()}`);
-    navigate(ROUTES.DASHBOARD, { replace: true });
+    setLoading(true);
+    try {
+      const result = await login({ userName: username.trim(), password });
+      if (!isAccessTokenValid(result.token)) {
+        throw new Error("Access token không hợp lệ hoặc đã hết hạn.");
+      }
+      localStorage.setItem('accessToken', result.token);
+      navigate(ROUTES.DASHBOARD, { replace: true });
+    } catch (requestError: unknown) {
+      const apiMessage = axios.isAxiosError<{ message?: string }>(requestError)
+        ? requestError.response?.data?.message
+        : undefined;
+      setError(apiMessage ?? "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -116,8 +136,8 @@ const Login = () => {
           )}
 
           {/* Nút Đăng nhập */}
-          <button type="submit" className={styles.loginButton}>
-            Đăng nhập
+          <button type="submit" className={styles.loginButton} disabled={loading}>
+            {loading ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>
 
           {/* Liên kết Quên mật khẩu */}

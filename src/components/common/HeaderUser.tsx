@@ -3,10 +3,12 @@ import type { MenuProps } from "antd";
 import { BellOutlined, DownOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../constants/routes";
+import { getAuthDisplayName } from "../../api/apiBE/authToken";
 import styles from "./HeaderUser.module.css";
 
 export default function HeaderUser() {
   const navigate = useNavigate();
+  const displayName = getAuthDisplayName(localStorage.getItem("accessToken"));
 
   const handleLogout = () => {
     try {
@@ -48,9 +50,9 @@ export default function HeaderUser() {
         }}
       >
         <Space className={styles.userCard}>
-          <Avatar>H</Avatar>
+          <Avatar>{displayName.charAt(0).toUpperCase()}</Avatar>
           <div className={styles.userInfo}>
-            <div className={styles.userName}>Nguyễn Lê Bảo Hoàng Hà</div>
+            <div className={styles.userName}>{displayName}</div>
             <div className={styles.userRole}>Admin</div>
           </div>
           <DownOutlined className={styles.userArrow} />
