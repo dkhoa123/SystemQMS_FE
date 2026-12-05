@@ -21,7 +21,7 @@ import type { ColumnsType } from "antd/es/table";
 import dayjs, { Dayjs } from "dayjs";
 
 import styles from "./ReviewList.module.css";
-import { getReview } from "../../api/apiBE/reviews";
+import { getReview, submitReview } from "../../api/apiBE/reviews";
 import type { Review } from "../../types/review";
 
 const { RangePicker } = DatePicker;
@@ -57,6 +57,10 @@ const ReviewList = () => {
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
   const [openReviewForm, setOpenReviewForm] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [ticketNumber, setTicketNumber] = useState("");
+  const [serviceDate, setServiceDate] = useState<Dayjs | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [ratings, setRatings] = useState<Record<string, string>>({
     "Thời gian xử lý": "normal",
@@ -114,7 +118,7 @@ const ReviewList = () => {
     return () => {
       isMounted = false;
     };
-  }, [page, pageSize, searchText, counter, dateRange]);
+  }, [page, pageSize, searchText, counter, dateRange, refreshKey]);
 
   // Đổi bộ lọc thì quay về trang 1
   const handleSearch = (value: string) => {
@@ -197,16 +201,47 @@ const ReviewList = () => {
     }));
   };
 
-  const handleSubmitReview = () => {
-    const completed = ratingQuestions.every((question) => ratings[question]);
+  const handleSubmitReview = async () => {
+    if (!ticketNumber.trim() || !serviceDate) {
+      message.warning("Vui lòng nhập số thứ tự và chọn ngày dịch vụ");
+      return;
+    }
 
+    const completed = ratingQuestions.every((question) => ratings[question]);
     if (!completed) {
       message.warning("Vui lòng hoàn thành thông tin đánh giá");
       return;
     }
 
-    message.success("Gửi đánh giá thành công");
-    setOpenReviewForm(false);
+    setSubmittingReview(true);
+    try {
+      const ratingValue = (question: string) =>
+        ratings[question] as "bad" | "normal" | "good" | "veryGood";
+
+      await submitReview({
+        ticketNumber: ticketNumber.trim(),
+        serviceDate: serviceDate.format("YYYY-MM-DD"),
+        ratings: {
+          processingTime: ratingValue(ratingQuestions[0]),
+          staffAttitude: ratingValue(ratingQuestions[1]),
+          facilities: ratingValue(ratingQuestions[2]),
+          satisfaction: ratingValue(ratingQuestions[3]),
+        },
+      });
+
+      message.success("Gửi đánh giá thành công");
+      setOpenReviewForm(false);
+      setTicketNumber("");
+      setServiceDate(null);
+      setRatings({});
+      setRefreshKey((value) => value + 1);
+    } catch (error) {
+      const apiMessage = (error as { response?: { data?: { message?: string } } })
+        .response?.data?.message;
+      message.error(apiMessage ?? "Không thể gửi đánh giá. Vui lòng thử lại.");
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   return (
@@ -318,7 +353,7 @@ const ReviewList = () => {
       {/* Nút mở form */}
       <div className={styles.sideAction}>
         <Tooltip title="Thông tin đánh giá">
-          <button onClick={() => setOpenReviewForm(true)}>
+          <button onClick={() => { setRatings({}); setTicketNumber(""); setServiceDate(null); setOpenReviewForm(true); }}>
             <MessageOutlined />
           </button>
         </Tooltip>
@@ -343,7 +378,11 @@ const ReviewList = () => {
                 <label>
                   Số thứ tự của bạn <span>*</span>
                 </label>
-                <Input placeholder="Nhập số thứ tự của bạn" />
+                <Input
+                  placeholder="Nhập số thứ tự của bạn"
+                  value={ticketNumber}
+                  onChange={(event) => setTicketNumber(event.target.value)}
+                />
               </div>
 
               <div className={styles.reviewField}>
@@ -355,6 +394,9 @@ const ReviewList = () => {
                   placeholder="Chọn ngày"
                   format="DD/MM/YYYY"
                   suffixIcon={<CalendarOutlined />}
+                  value={serviceDate}
+                  onChange={setServiceDate}
+                  disabledDate={(date) => date.isAfter(dayjs(), "day")}
                 />
               </div>
 
@@ -362,36 +404,22 @@ const ReviewList = () => {
                 <label>
                   Quầy dịch vụ <span>*</span>
                 </label>
-                <Select
-                  mode="multiple"
+                <Input
                   className={styles.reviewCounter}
-                  placeholder="Chọn quầy dịch vụ"
-                  options={[
-                    { label: "Nội soi", value: "Nội soi" },
-                    {
-                      label: "Khám tổng quát",
-                      value: "Khám tổng quát",
-                    },
-                    {
-                      label: "Khám tim mạch",
-                      value: "Khám tim mạch",
-                    },
-                  ]}
+                  value="Quầy được xác định theo số thứ tự"
+                  readOnly
                 />
               </div>
 
               <div className={styles.handlerSection}>
                 <label>Người xử lý</label>
                 <div className={styles.handlerInfo}>
-                  <div className={styles.handlerAvatar}>NA</div>
-                  <div>
-                    <strong>Nguyễn Văn A</strong>
-                    <span>Khám tổng quát</span>
-                  </div>
-                </div>
+                  <span>Thông tin quầy được tra từ số thứ tự.</span>
+                
               </div>
             </div>
 
+            </div>
             <div className={styles.reviewRight}>
               <div className={styles.ratingHeading}>
                 Các thông tin đánh giá <span>*</span>
@@ -437,6 +465,8 @@ const ReviewList = () => {
               type="primary"
               className={styles.submitReview}
               onClick={handleSubmitReview}
+              loading={submittingReview}
+              disabled={submittingReview}
             >
               Gửi đánh giá
             </Button>

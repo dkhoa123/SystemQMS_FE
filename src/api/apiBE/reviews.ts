@@ -28,6 +28,42 @@ export async function getReview(
   }
 }
 
+/** Payload sent by the public review form. Rating values use the form's
+ * `bad | normal | good | veryGood` values so the caller can submit its state
+ * without coupling this API module to a specific component.
+ */
+export type ReviewRatingValue = "bad" | "normal" | "good" | "veryGood";
+
+export interface SubmitReviewRequest {
+  ticketNumber: string;
+  serviceDate: string;
+  ratings: {
+    processingTime: ReviewRatingValue;
+    staffAttitude: ReviewRatingValue;
+    facilities: ReviewRatingValue;
+    satisfaction: ReviewRatingValue;
+  };
+}
+
+export interface SubmitReviewResponse {
+  message?: string;
+}
+
+/** Submit a guest's review form. */
+export async function submitReview(
+  request: SubmitReviewRequest,
+): Promise<SubmitReviewResponse> {
+  try {
+    const response = await axiosClient.post<
+      ApiResponse<SubmitReviewResponse>
+    >("/Review/submit", request);
+    return unwrapResponse(response.data);
+  } catch (error) {
+    console.error("Error submitting review:", error);
+    throw error;
+  }
+}
+
 export interface ReviewTemplateOption {
   id: number;
   value: string;
