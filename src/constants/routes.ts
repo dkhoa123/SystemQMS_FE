@@ -21,6 +21,8 @@ export const ROUTES = {
   ROLE_EDIT: "/settings/roles/:roleId/edit",
   LOGO: "/settings/logo",
   COUNTER_WORK: "/counters/:counterId/work",
+  KIOSK: "/kiosk",
+  KIOSK_LOGIN: "/kiosk/login",
 } as const;
 
 type PageTitle = {

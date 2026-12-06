@@ -29,6 +29,7 @@ import TicketListModal from "../../components/tickets/TicketListModal";
 import styles from "./TicketListPage.module.css";
 
 import StartCart from "../../components/dashboard/topCard/StartCart/StartCart";
+import { useTicketChanged } from "../../hooks/useTicketChanged";
 const { RangePicker } = DatePicker;
 
 const serviceOptions = [
@@ -50,6 +51,7 @@ const TicketListPage: React.FC = () => {
   const [detailOpen, setDetailOpen] = useState(false);
 
   const [refreshKey, setRefreshKey] = useState(0);
+  const signalRRefreshKey = useTicketChanged();
 
   // Lấy dữ liệu thống kê
   // const statistics = useMemo(() => ticketService.getStatistics(), [refreshKey]);
@@ -88,7 +90,7 @@ const TicketListPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [refreshKey]);
+  }, [refreshKey, signalRRefreshKey]);
 
   // Làm mới dữ liệu
   const refresh = () => {
@@ -241,7 +243,10 @@ const TicketListPage: React.FC = () => {
       </div>
 
       {/* Table danh sách cấp số */}
-      <TicketListModal filters={filters} refreshKey={refreshKey} />
+      <TicketListModal
+        filters={filters}
+        refreshKey={refreshKey + signalRRefreshKey}
+      />
 
       {/* Floating actions */}
       <div className={styles.actionButtons}>

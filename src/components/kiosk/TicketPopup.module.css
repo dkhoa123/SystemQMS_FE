@@ -1,0 +1,46 @@
+.wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+}
+
+.label {
+    color: #666;
+    font-size: 14px;
+}
+
+.number {
+    font-size: 56px;
+    font-weight: 800;
+    color: #ff7506;
+    line-height: 1;
+}
+
+.service {
+    font-weight: 600;
+    color: #0b6bbd;
+}
+
+.info {
+    font-size: 13px;
+    color: #555;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.hint {
+    font-size: 12px;
+    color: #777;
+}
+
+.closeBtn {
+    border: 1px solid #ff7506;
+    background: #ff7506;
+    color: #fff;
+    border-radius: 6px;
+    padding: 6px 32px;
+    cursor: pointer;
+}

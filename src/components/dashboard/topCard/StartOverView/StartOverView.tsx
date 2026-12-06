@@ -54,7 +54,7 @@ interface CardItem {
 //   },
 // ];
 
-export default function TopCardList() {
+export default function TopCardList({ refreshKey }: { refreshKey: number }) {
   const [statistics, setStatistics] = useState<DashboardStatic | null>(null);
   const [trend, setTrend] = useState<TrendPoint | null>(null);
 
@@ -70,13 +70,13 @@ export default function TopCardList() {
     };
 
     fetchStatistics();
-  }, []);
+  }, [refreshKey]);
 
   //
   useEffect(() => {
     const fetchTrend = async () => {
       try {
-        const result = await getTrendStatistics(trend ?? {});
+        const result = await getTrendStatistics({});
         setTrend(result);
       } catch (error) {
         console.error("Error fetching trend:", error);
@@ -84,7 +84,7 @@ export default function TopCardList() {
     };
 
     fetchTrend();
-  }, []);
+  }, [refreshKey]);
 
   const cards: CardItem[] = [
     {

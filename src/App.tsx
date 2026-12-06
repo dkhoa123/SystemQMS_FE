@@ -41,6 +41,8 @@ import ReviewListPage from "./pages/reviews/ReviewListPage";
 
 import { ROUTES } from "./constants/routes";
 import { isAccessTokenValid } from "./api/apiBE/authToken";
+import KioskHomePage from "./pages/kiosk/home/KioskHomePage";
+import KioskLoginPage from "./pages/kiosk/login/KioskLoginPage";
 
 function ProtectedRoutes() {
   const accessToken = localStorage.getItem("accessToken");
@@ -62,6 +64,9 @@ function App() {
         <Route path={ROUTES.LOGIN} element={<Login />} />
 
         <Route path="/forgot-password" element={<ForgotPassword />} />
+
+        <Route path={ROUTES.KIOSK_LOGIN} element={<KioskLoginPage />} />
+        <Route path={ROUTES.KIOSK} element={<KioskHomePage />} />
 
         <Route element={<ProtectedRoutes />}>
           {/* Các trang có sidebar + header chung */}

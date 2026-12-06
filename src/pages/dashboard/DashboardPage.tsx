@@ -13,6 +13,7 @@ import {
   TimeFilterMode,
 } from "../../api/apiBE/dashboards";
 import { Ticket, TicketFilter } from "../../types/ticket";
+import { useTicketChanged } from "../../hooks/useTicketChanged";
 
 const getInitialDateRange = () => {
   const today = new Date();
@@ -42,7 +43,7 @@ export default function DashboardPage() {
 
   const [filters, setFilters] = useState<TicketFilter>({});
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const refreshKey = useTicketChanged();
 
   const [dateRange, setDateRange] = useState<{
     fromDate?: string;
@@ -90,18 +91,18 @@ export default function DashboardPage() {
   // Khi người dùng thay đổi filter hoặc ngày
   useEffect(() => {
     fetchStatistics(filter, dateRange.fromDate, dateRange.toDate);
-  }, [filter, dateRange]);
+  }, [filter, dateRange, refreshKey]);
 
   // Khi người dùng thay đổi filterService hoặc fromDate
   useEffect(() => {
     fetchServiceStatistics();
-  }, [filterService]);
+  }, [filterService, refreshKey]);
 
   return (
     <div className={styles.container}>
       {/* cọt trá*/}
       <div className={styles.leftCol}>
-        <StartOverView />
+        <StartOverView refreshKey={refreshKey} />
         <div className={styles.main}>
           {/* hàng ngang chứa 2 biểu đồ */}
           <div className={styles.chartsRow}>
@@ -137,7 +138,7 @@ export default function DashboardPage() {
 
       {/* cọtt phải chứa RightSidebar */}
       <div className={styles.rightCol}>
-        <RightSidebar />
+        <RightSidebar refreshKey={refreshKey} />
       </div>
     </div>
   );

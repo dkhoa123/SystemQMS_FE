@@ -50,7 +50,7 @@ const MINI_CARD_DATA = [
   },
 ];
 
-const RightSidebar = () => {
+const RightSidebar = ({ refreshKey }: { refreshKey: number }) => {
   const [status, setStatus] = useState<CountByStatus | null>(null);
   useEffect(() => {
     // Fetch data from API and update the state
@@ -65,7 +65,7 @@ const RightSidebar = () => {
     };
 
     fetchData();
-  }, []);
+  }, [refreshKey]);
 
   const MINI_CARD_DATA = [
     {
@@ -145,7 +145,7 @@ const RightSidebar = () => {
     };
 
     fetchServiceStatistics();
-  }, []);
+  }, [refreshKey]);
 
   const SERVICE_COLORS = [
     "#22D3EE",

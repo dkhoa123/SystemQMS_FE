@@ -1,6 +1,7 @@
 import axios from "axios";
 
 export const axiosClient = axios.create({
+  // baseURL: process.env.REACT_APP_API_URL || "https://alta-api:5094/api"
   baseURL: "https://localhost:7058/api",
   headers: {
     "Content-Type": "application/json",
@@ -21,7 +22,9 @@ axiosClient.interceptors.response.use(
     if (
       axios.isAxiosError(error) &&
       error.response?.status === 401 &&
-      !String(error.config?.url ?? "").toLowerCase().includes("/auth/login")
+      !String(error.config?.url ?? "")
+        .toLowerCase()
+        .includes("/auth/login")
     ) {
       localStorage.removeItem("accessToken");
       if (window.location.pathname !== "/login") {
